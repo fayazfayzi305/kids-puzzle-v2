@@ -1,0 +1,61 @@
+name: Build Kids Puzzle App
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Prepare www folder
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Capacitor & AdMob Plugin
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/admob
+          npx cap init "Kids Puzzle Adventure" "com.fayaz.kidspuzzle" --web-dir=www
+          npx cap add android
+
+      - name: Configure AdMob App ID in AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's|</application>|    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-4764375168248438~8592959706"/>\n    </application>|' "$MANIFEST"
+          npx cap sync android
+
+      - name: Generate Upload Keystore & Build Signed AAB + APK
+        working-directory: android
+        run: |
+          keytool -genkey -v -keystore release-key.jks -alias kidskey -keyalg RSA -keysize 2048 -validity 10000 -storepass kidspuzzle123 -keypass kidspuzzle123 -dname "CN=Fayaz, OU=App, O=KidsPuzzle, L=Agra, S=UP, C=IN"
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease --no-daemon --stacktrace \
+            -Pandroid.injected.signing.store.file=$(pwd)/release-key.jks \
+            -Pandroid.injected.signing.store.password=kidspuzzle123 \
+            -Pandroid.injected.signing.key.alias=kidskey \
+            -Pandroid.injected.signing.key.password=kidspuzzle123
+
+      - name: Upload Play Store AAB, Test APK & Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: kids-puzzle-playstore-files
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/release-key.jks
