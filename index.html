@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff5d6" />
+  <title>Kids Puzzle Adventure</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Kid-Friendly Rounded Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Fredoka', sans-serif;
+      background: linear-gradient(165deg, #fff6d6 0%, #ffe6f2 52%, #dff6ff 100%);
+    }
+
+    /* Main Android Viewport Shell: Zero unwanted scroll + 20px safe gap above 50px banner */
+    #appShell {
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding-top: calc(8px + var(--safe-top));
+      padding-bottom: calc(74px + var(--safe-bottom)); /* 50px banner + 4px border + 20px safe gap */
+      padding-left: 12px;
+      padding-right: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Chunky 3D Kid-Friendly Buttons */
+    .btn-chunky {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.12s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18);
+      touch-action: manipulation;
+    }
+    .btn-chunky:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-chunky:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Responsive Square Board Container */
+    #boardContainer {
+      width: 100%;
+      max-width: min(88vw, 41dvh);
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+    }
+
+    /* Puzzle Board Grid */
+    #puzzleGrid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      gap: 6px;
+      touch-action: none; /* Prevents mobile page scroll during finger drag */
+    }
+
+    /* Individual Razor-Sharp SVG Tile */
+    .puzzle-tile {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.15s ease;
+      cursor: grab;
+    }
+
+    .puzzle-tile svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .puzzle-tile.selected {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.85), 0 8px 18px rgba(15, 23, 42, 0.24);
+      transform: scale(1.06);
+      z-index: 15;
+    }
+
+    .puzzle-tile.correct {
+      border-color: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+    }
+
+    .puzzle-tile svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .puzzle-tile.selected {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.72), 0 8px 18px rgba(15, 23, 42, 0.22);
+      transform: scale(1.05);
+      z-index: 15;
+    }
+
+    .puzzle-tile.correct {
+      border-color: #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.48);
+    }
+
+    .puzzle-tile.drop-target {
+      border-color: #ec4899;
+      box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.55);
+      transform: scale(0.95);
+    }
+
+    .puzzle-tile.dragging-source {
+      opacity: 0.35;
+      transform: scale(0.94);
+    }
+
+    /* Glowing Golden Pulse Ring for Rewarded Magic Hint Tiles */
+    @keyframes hintPulseRing {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.9), 0 0 22px rgba(245, 158, 11, 0.85);
+      }
+      50% {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 7px rgba(250, 204, 21, 0.45), 0 0 30px rgba(245, 158, 11, 1);
+      }
+    }
+    .puzzle-tile.hint-highlight {
+      border-color: #facc15 !important;
+      z-index: 25;
+      animation: hintPulseRing 0.85s infinite ease-in-out;
+    }
+
+    /* Sparkle Badge on Correct Placement */
+    .sparkle-badge {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      font-size: 0.68rem;
+      line-height: 1;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+      animation: popScale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Swap Direction Badge on Magic Hint Tiles */
+    .hint-swap-badge {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(250, 204, 21, 0.22);
+      font-size: 1.15rem;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+    }
+
+    /* Floating Pointer Drag Ghost */
+    #dragGhost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 3px solid #f59e0b;
+      box-shadow: 0 16px 32px rgba(15, 23, 42, 0.34);
+      transform: translate(-50%, -50%) scale(1.08);
+      display: none;
+    }
+
+    @keyframes popScale {
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes urgentPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .timer-urgent {
+      animation: urgentPulse 0.6s infinite ease-in-out;
+    }
+
+    @keyframes starPop {
+      0% { transform: scale(0) rotate(-25deg); opacity: 0; }
+      70% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .star-pop {
+      animation: starPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Confetti Overlay */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 75;
+    }
+
+    /* Fixed 50px Bottom Banner Slot (Kid-Safe Separated by 20px Gap) */
+    #bottomBannerSlot {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(54px + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(255, 255, 255, 0.97);
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Floating Drag Ghost for Touch/Pointer Drag-and-Drop -->
+  <div id="dragGhost"></div>
+
+  <!-- ==================== MAIN ANDROID APP SHELL ==================== -->
+  <div id="appShell">
+
+    <!-- 1. COMPACT TOP HEADER BAR -->
+    <header class="flex items-center justify-between bg-white/90 backdrop-blur-sm px-3 py-2 rounded-2xl shadow-sm border-2 border-white shrink-0">
+      <div class="flex items-center gap-2">
+        <button id="openMapBtn" class="btn-chunky w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-lg flex items-center justify-center" aria-label="Level Map">
+          🗺️
+        </button>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span id="hudLevelTag" class="bg-indigo-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">LVL 1/100</span>
+            <h1 id="hudLevelTitle" class="text-sm font-bold text-slate-800 truncate max-w-[130px]">Sunny Jungle Lion</h1>
+          </div>
+          <p class="text-[11px] font-semibold text-amber-600 leading-tight">
+            ⭐ <span id="totalStarsLabel">0/300</span> Stars Collected
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="bgmToggleBtn" class="btn-chunky w-9 h-9 rounded-xl bg-amber-50 text-amber-700 text-base flex items-center justify-center border border-amber-200" aria-label="Toggle ASMR Music" title="ASMR Music">
+          🎵
+        </button>
+        <button id="soundToggleBtn" class="btn-chunky w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 text-base flex items-center justify-center border border-indigo-200" aria-label="Toggle Sound Effects" title="Sound Effects">
+          🔊
+        </button>
+        <button id="pauseBtn" class="btn-chunky w-9 h-9 rounded-xl bg-rose-50 text-rose-600 text-base flex items-center justify-center border border-rose-200" aria-label="Pause Game">
+          ⏸️
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. COUNTDOWN TIMER (01:30) + TARGET THUMBNAIL + REWARDED HINT BUTTON -->
+    <section class="bg-white/90 backdrop-blur-sm px-3 py-2.5 rounded-2xl shadow-sm border-2 border-white flex flex-col gap-2 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Mini Target Reference Thumbnail -->
+        <div class="flex items-center gap-2">
+          <div id="targetThumbBox" class="w-11 h-11 rounded-xl overflow-hidden border-2 border-indigo-300 shadow-inner bg-sky-50 shrink-0"></div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Moves</span>
+              <span id="comboBadge" class="hidden bg-gradient-to-r from-orange-500 to-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow-sm animate-bounce">🔥 x2</span>
+            </div>
+            <span id="movesText" class="text-base font-bold text-indigo-700 leading-none">0</span>
+          </div>
+        </div>
+
+        <!-- Prominent 01:30 Countdown Clock Pill -->
+        <div id="timerPill" class="flex items-center gap-1.5 bg-emerald-100 text-emerald-800 px-3.5 py-1.5 rounded-2xl font-bold text-lg shadow-inner transition-colors">
+          <span>⏱️</span>
+          <span id="timerText">01:30</span>
+        </div>
+
+        <!-- Rewarded Video Hint Button -->
+        <button id="hintAdBtn" class="btn-chunky relative px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-amber-950 font-bold text-xs flex items-center gap-1">
+          <span>💡</span>
+          <span>Hint</span>
+          <span class="bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full leading-none shadow-sm">🎬 AD</span>
+        </button>
+      </div>
+
+      <!-- Smooth Full-Width Countdown Progress Bar -->
+      <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden p-0.5">
+        <div id="timerProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 100%;"></div>
+      </div>
+    </section>
+
+    <!-- 3. CENTER PUZZLE BOARD (RAZOR-SHARP SVG TILES) -->
+    <main class="flex-1 flex flex-col items-center justify-center min-h-0 my-1">
+      <div id="boardContainer" class="relative bg-white/95 p-2.5 rounded-3xl shadow-xl border-4 border-white">
+        <div id="puzzleGrid"></div>
+
+        <!-- Magic Hint Target Reference Card (Floats cleanly above board during 4s Magic Hint) -->
+        <div id="magicHintCard" class="hidden absolute -top-3 left-1/2 -translate-x-1/2 -translate-y-full z-30 bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl border-2 border-amber-400 shadow-xl flex items-center gap-2.5 w-[92%] max-w-[310px]">
+          <div id="hintArtHolder" class="w-12 h-12 rounded-xl overflow-hidden border-2 border-amber-300 shrink-0 bg-sky-50"></div>
+          <div class="text-left flex-1 min-w-0">
+            <div class="text-[11px] font-extrabold text-amber-600 uppercase tracking-wide flex items-center gap-1">
+              <span>✨ Magic Hint</span>
+              <span id="hintCountdownTag" class="bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded-full text-[10px]">4s</span>
+            </div>
+            <p class="text-xs font-bold text-slate-700 leading-snug">
+              Swap the two glowing golden tiles!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <p id="boardInstructionText" class="text-[11px] font-semibold text-indigo-700 mt-2 bg-white/80 px-3 py-0.5 rounded-full shadow-sm">
+        👆 Tap two tiles to swap or drag a tile onto another!
+      </p>
+    </main>
+
+  </div>
+
+  <!-- ==================== FIXED 50PX BOTTOM BANNER AD SLOT ==================== -->
+  <div id="bottomBannerSlot" role="region" aria-label="Bottom Banner Ad">
+    <div id="bannerPlaceholder" class="w-[320px] h-[50px] rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-between px-3">
+      <div class="flex items-center gap-2">
+        <span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">AD</span>
+        <span class="text-xs font-semibold text-slate-600">AdMob Banner (320×50)</span>
+      </div>
+      <span class="text-[10px] font-bold text-emerald-600">Family Safe</span>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1: TIME'S UP! (ONLY REWARDED AD TRIGGER) ==================== -->
+  <div id="timesUpModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-[2rem] max-w-sm w-full p-6 text-center shadow-2xl border-4 border-rose-300">
+      <div class="text-5xl mb-2">⏰</div>
+      <h2 class="text-2xl font-bold text-rose-600 mb-1">Time's Up!</h2>
+      <p class="text-sm font-medium text-slate-600 mb-5">
+        Oh no! Your <span class="font-bold text-slate-800">01:30</span> timer finished. Watch a short video ad to get <span class="font-bold text-emerald-600">+45s Extra Time</span>!
+      </p>
+
+      <div class="flex flex-col gap-3">
+        <button id="watchAdExtraTimeBtn"
+          class="btn-chunky w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-base flex items-center justify-center gap-2">
+          <span class="text-xl">🎬</span>
+          <span>Watch Ad (+45s Extra Time)</span>
+        </button>
+
+        <button id="tryAgainBtn"
+          class="btn-chunky w-full py-3 px-4 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm border-2 border-slate-200">
+          🔄 Try Again (01:30)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: VICTORY MODAL (INSTANT NEXT LEVEL — ZERO ADS) ==================== -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/65 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-[2rem] max-w-sm w-full p-6 text-center shadow-2xl border-4 border-yellow-300">
+      <div id="winEmoji" class="text-5xl mb-2">🎉</div>
+      <h2 id="winTitle" class="text-3xl font-bold text-pink-600 mb-1">Awesome!</h2>
+      <p id="winSubtitle" class="text-sm font-semibold text-indigo-700 mb-4">Puzzle solved before time ran out!</p>
+
+      <!-- 3-Star Rating -->
+      <div id="winStarsRow" class="flex items-center justify-center gap-3 mb-4 text-5xl"></div>
+
+      <!-- Run Stats -->
+      <div class="flex justify-center flex-wrap gap-2 mb-6">
+        <div class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-2xl font-bold text-xs">
+          ⏱️ Time Left: <span id="winTimeLeft">00:45</span>
+        </div>
+        <div class="bg-sky-100 text-sky-800 px-3 py-1.5 rounded-2xl font-bold text-xs">
+          👆 Moves: <span id="winMoves">0</span>
+        </div>
+        <div class="bg-orange-100 text-orange-800 px-3 py-1.5 rounded-2xl font-bold text-xs">
+          🔥 Best Combo: <span id="winBestCombo">x1</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="winMapBtn"
+          class="btn-chunky py-3 px-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm border-2 border-slate-200">
+          🗺️ Level Map
+        </button>
+        <button id="nextLevelBtn"
+          class="btn-chunky py-3 px-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm">
+          Next Level ➔
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: PAUSE MODAL ==================== -->
+  <div id="pauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-[2rem] max-w-xs w-full p-6 text-center shadow-2xl border-4 border-indigo-200">
+      <div class="text-5xl mb-2">⏸️</div>
+      <h2 class="text-2xl font-bold text-indigo-800 mb-1">Game Paused</h2>
+      <p class="text-xs font-medium text-slate-500 mb-5">Timer is safely paused.</p>
+
+      <div class="flex flex-col gap-3">
+        <button id="resumeBtn" class="btn-chunky w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-base">
+          ▶️ Resume Game
+        </button>
+        <button id="pauseRestartBtn" class="btn-chunky w-full py-3 rounded-2xl bg-amber-100 text-amber-900 font-bold text-sm">
+          🔄 Restart Level (01:30)
+        </button>
+        <button id="pauseMapBtn" class="btn-chunky w-full py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm">
+          🗺️ Level Select Map
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: LEVEL SELECT MAP (LEVELS 1 TO 100) ==================== -->
+  <div id="levelMapModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3">
+    <div class="bg-white rounded-[2rem] max-w-md w-full max-h-[86dvh] flex flex-col p-5 shadow-2xl border-4 border-amber-300">
+      <div class="flex items-center justify-between mb-2.5 shrink-0">
+        <div>
+          <h2 class="text-xl font-bold text-indigo-800">🗺️ Level Map (1–100)</h2>
+          <p class="text-xs font-medium text-slate-500">Tap any unlocked level to play</p>
+        </div>
+        <button id="closeMapBtn" class="btn-chunky w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-bold text-base">
+          ✕
+        </button>
+      </div>
+
+      <!-- World Range Filter Tabs for Fast 100-Level Navigation -->
+      <div id="worldTabsRow" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 shrink-0">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div id="levelMapGrid" class="grid grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between shrink-0">
+        <span class="text-xs font-bold text-amber-700">Total Stars: <span id="mapStarsSummary">0/300</span> ⭐</span>
+        <button id="resetProgressBtn" class="text-xs font-bold text-rose-500 underline">
+          Reset Progress
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: REWARDED VIDEO AD SIMULATION OVERLAY ==================== -->
+  <div id="rewardedAdOverlay" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/95 p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-sm w-full p-6 text-center border-2 border-emerald-500 shadow-2xl">
+      <div class="flex items-center justify-between text-xs mb-4">
+        <span class="bg-amber-400 text-slate-950 px-2.5 py-1 rounded-full font-extrabold">
+          Ad • Rewarded Video
+        </span>
+        <span id="adCountdownBadge" class="bg-slate-800 text-emerald-400 px-3 py-1 rounded-full font-bold">
+          Reward in 5s
+        </span>
+      </div>
+
+      <!-- Animated Promo Preview Card -->
+      <div class="my-5 py-7 px-4 rounded-2xl bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 shadow-inner relative overflow-hidden">
+        <div class="text-5xl mb-2 animate-bounce">🦁🚀🦄</div>
+        <h3 class="text-lg font-bold text-white">Kids Learning World</h3>
+        <p class="text-xs text-white/90 mt-1">Fun puzzles, colors &amp; animals for kids!</p>
+      </div>
+
+      <!-- Progress Bar for Ad Playback -->
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-3">
+        <div id="adProgressBar" class="h-full bg-emerald-400 transition-all duration-1000" style="width: 0%;"></div>
+      </div>
+
+      <p id="adStatusText" class="text-xs font-semibold text-slate-300">
+        Watch until 0s to earn +45s Extra Time...
+      </p>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       MODULE 1: AdBridge (Capacitor Google AdMob + Web Preview Simulation)
+       ========================================================================= */
+    window.AdBridge = (() => {
+      // Official Google AdMob Test IDs (Replace with your live AdMob IDs before Play Store release)
+      const ADMOB_CONFIG = {
+        appId: 'ca-app-pub-4764375168248438~8592959706',
+        bannerAdId: 'ca-app-pub-4764375168248438/8558793979',
+        rewardedAdId: 'ca-app-pub-4764375168248438/8185444799',
+        isTesting: false,
+        tagForChildDirectedTreatment: true, // COPPA Kids-Safe Compliance
+        maxAdContentRating: 'G'
+      };
+
+      function getNativeAdMob() {
+        return window.Capacitor &&
+          window.Capacitor.Plugins &&
+          window.Capacitor.Plugins.AdMob
+          ? window.Capacitor.Plugins.AdMob
+          : null;
+      }
+
+      async function initBanner() {
+        try {
+          const AdMob = getNativeAdMob();
+          if (!AdMob) {
+            // Running in Web / Preview mode: keep kid-safe bottom placeholder banner visible
+            return;
+          }
+
+          await AdMob.initialize({
+            requestTrackingAuthorization: false,
+            tagForChildDirectedTreatment: ADMOB_CONFIG.tagForChildDirectedTreatment,
+            maxAdContentRating: ADMOB_CONFIG.maxAdContentRating,
+            initializeForTesting: ADMOB_CONFIG.isTesting
+          });
+
+          await AdMob.showBanner({
+            adId: ADMOB_CONFIG.bannerAdId,
+            adSize: 'ADAPTIVE_BANNER',
+            position: 'BOTTOM_CENTER',
+            margin: 0,
+            isTesting: ADMOB_CONFIG.isTesting
+          });
+        } catch (err) {
+          console.warn('AdBridge banner fallback active:', err);
+        }
+      }
+
+      function runSimulatedRewardedAd(rewardType, onRewardEarned) {
+        return new Promise((resolve) => {
+          const overlay = document.getElementById('rewardedAdOverlay');
+          const badge = document.getElementById('adCountdownBadge');
+          const bar = document.getElementById('adProgressBar');
+          const statusText = document.getElementById('adStatusText');
+
+          if (!overlay || !badge || !bar || !statusText) {
+            AudioEngine.onAdEnd();
+            if (typeof onRewardEarned === 'function') onRewardEarned();
+            resolve(true);
+            return;
+          }
+
+          statusText.textContent =
+            rewardType === 'hint'
+              ? 'Watch until 0s to unlock ✨ Magic Hint...'
+              : 'Watch until 0s to earn +45s Extra Time...';
+
+          let remaining = 5;
+          badge.textContent = `Reward in ${remaining}s`;
+          bar.style.width = '0%';
+          overlay.classList.remove('hidden');
+
+          const interval = setInterval(() => {
+            remaining--;
+            const pct = Math.min(100, ((5 - remaining) / 5) * 100);
+            bar.style.width = `${pct}%`;
+            badge.textContent = `Reward in ${Math.max(0, remaining)}s`;
+
+            if (remaining <= 0) {
+              clearInterval(interval);
+              setTimeout(() => {
+                overlay.classList.add('hidden');
+                AudioEngine.onAdEnd();
+                if (typeof onRewardEarned === 'function') {
+                  onRewardEarned();
+                }
+                resolve(true);
+              }, 250);
+            }
+          }, 1000);
+        });
+      }
+
+      async function showRewardedAd(rewardType, onRewardEarned) {
+        AudioEngine.onAdStart();
+        const AdMob = getNativeAdMob();
+
+        if (AdMob) {
+          try {
+            await AdMob.prepareRewardVideoAd({
+              adId: ADMOB_CONFIG.rewardedAdId,
+              isTesting: ADMOB_CONFIG.isTesting
+            });
+            const rewardItem = await AdMob.showRewardVideoAd();
+            AudioEngine.onAdEnd();
+            if (rewardItem && typeof onRewardEarned === 'function') {
+              onRewardEarned();
+              return true;
+            }
+            return false;
+          } catch (err) {
+            console.warn('Native Rewarded Ad error, using fallback:', err);
+          }
+        }
+
+        return runSimulatedRewardedAd(rewardType, onRewardEarned);
+      }
+
+      return {
+        config: ADMOB_CONFIG,
+        initBanner,
+        showRewardedAd
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 2: AudioEngine (Addictive 118 BPM Marimba & Groove + Tactile SFX)
+       ========================================================================= */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let soundEnabled = true;
+      let bgmEnabled = true;
+      let bgmStarted = false;
+      let isAdPlaying = false;
+      let bgmTimer = null;
+      let masterBgmGain = null;
+      let shakerNoiseBuffer = null;
+      let stepIndex = 0;
+
+      // 118 BPM -> 16th-note step = 127.1ms (super catchy upbeat puzzle groove!)
+      const STEP_MS = 127;
+
+      // Hooky 32-step (2-bar) F Major Pentatonic Marimba Melody (0 = rest)
+      const MARIMBA_LEAD = [
+        698.46, 0,      880.00, 1046.50, 0,      880.00, 783.99, 698.46, // Bar 1: F5 - A5 - C6 - A5 - G5 - F5
+        587.33, 0,      698.46, 880.00,  0,      783.99, 0,      523.25, // Bar 1b: D5 - F5 - A5 - G5 - C5
+        698.46, 0,      880.00, 1046.50, 1174.66, 0,     1046.50, 880.00, // Bar 2: F5 - A5 - C6 - D6 - C6 - A5
+        1046.50, 880.00, 783.99, 698.46, 783.99, 0,      698.46, 0       // Bar 2b: C6 - A5 - G5 - F5 - G5 - F5
+      ];
+
+      // Bouncy Groovy Bassline (F2 - D2 - Bb1 - C2 progression)
+      const GROOVE_BASS = [
+        87.31,  0,      0,      130.81, 87.31,  0,      130.81, 0,      // F2 - C3
+        73.42,  0,      0,      110.00, 73.42,  0,      110.00, 0,      // D2 - A2
+        58.27,  0,      0,      87.31,  58.27,  0,      87.31,  0,      // Bb1 - F2
+        65.41,  0,      98.00,  0,      73.42,  0,      98.00,  0       // C2 - G2 - D2 - G2
+      ];
+
+      // Cozy Off-beat Electric Piano Chord Stabs (on steps 2, 6, 10, 14, 18, 22, 26, 30)
+      const CHORD_VOICINGS = {
+        2:  [349.23, 440.00, 523.25], // F major
+        6:  [349.23, 440.00, 523.25],
+        10: [293.66, 349.23, 440.00], // D minor
+        14: [293.66, 349.23, 440.00],
+        18: [233.08, 293.66, 349.23], // Bb major
+        22: [233.08, 293.66, 349.23],
+        26: [261.63, 329.63, 392.00], // C major
+        30: [261.63, 329.63, 392.00]
+      };
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      // Pre-generate crisp pink-noise buffer for soft ASMR shaker groove
+      function ensureShakerBuffer(audioCtx) {
+        if (shakerNoiseBuffer) return shakerNoiseBuffer;
+        const len = Math.floor(audioCtx.sampleRate * 0.06);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          data[i] = (b0 + b1 + b2 + w * 0.18) * 0.35;
+        }
+        shakerNoiseBuffer = buf;
+        return buf;
+      }
+
+      // 1. Bright Wooden Marimba Pluck with Bell Harmonic
+      function playMarimbaLead(freq) {
+        const audioCtx = ensureContext();
+        if (!audioCtx || !masterBgmGain) return;
+        const now = audioCtx.currentTime;
+
+        const osc = audioCtx.createOscillator();
+        const overtone = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 4, now); // Marimba 4x harmonic bar click
+
+        const overGain = audioCtx.createGain();
+        overGain.gain.setValueAtTime(0.018, now);
+        overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+
+        osc.connect(gain);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(masterBgmGain);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + 0.34);
+        overtone.stop(now + 0.05);
+      }
+
+      // 2. Warm Bouncy Bassline
+      function playGrooveBass(freq) {
+        const audioCtx = ensureContext();
+        if (!audioCtx || !masterBgmGain) return;
+        const now = audioCtx.currentTime;
+
+        const osc = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterBgmGain);
+
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+
+      // 3. Cozy Off-Beat Electric-Piano Chord Stab
+      function playChordPluck(notes) {
+        const audioCtx = ensureContext();
+        if (!audioCtx || !masterBgmGain) return;
+        const now = audioCtx.currentTime;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1150, now);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.042, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+        filter.connect(gain);
+        gain.connect(masterBgmGain);
+
+        notes.forEach((f) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          osc.connect(filter);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        });
+      }
+
+      // 4. Crisp ASMR Woodblock Rim-Click & Soft Shaker
+      function playPercussion(isWoodblock) {
+        const audioCtx = ensureContext();
+        if (!audioCtx || !masterBgmGain) return;
+        const now = audioCtx.currentTime;
+
+        if (isWoodblock) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(790, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+          osc.connect(gain);
+          gain.connect(masterBgmGain);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        } else {
+          const src = audioCtx.createBufferSource();
+          src.buffer = ensureShakerBuffer(audioCtx);
+
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(2400, now);
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.032, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+
+          src.connect(hp);
+          hp.connect(gain);
+          gain.connect(masterBgmGain);
+          src.start(now);
+        }
+      }
+
+      function syncBgmGain(immediate = false) {
+        if (!ctx || !masterBgmGain) return;
+        const shouldPlay = bgmEnabled && !isAdPlaying && !document.hidden;
+        const target = shouldPlay ? 0.85 : 0.0001;
+        const now = ctx.currentTime;
+        masterBgmGain.gain.cancelScheduledValues(now);
+        if (immediate) {
+          masterBgmGain.gain.setValueAtTime(target, now);
+        } else {
+          masterBgmGain.gain.setTargetAtTime(target, now, 0.18);
+        }
+      }
+
+      function startBgmEngine() {
+        const audioCtx = ensureContext();
+        if (!audioCtx) return;
+
+        if (!masterBgmGain) {
+          masterBgmGain = audioCtx.createGain();
+          masterBgmGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          masterBgmGain.connect(audioCtx.destination);
+          ensureShakerBuffer(audioCtx);
+        }
+
+        syncBgmGain(false);
+
+        if (bgmStarted) return;
+        bgmStarted = true;
+
+        // 118 BPM 16th-note groove sequencer
+        bgmTimer = setInterval(() => {
+          if (!bgmEnabled || isAdPlaying || document.hidden) return;
+          const step = stepIndex % 32;
+
+          const leadFreq = MARIMBA_LEAD[step];
+          if (leadFreq > 0) playMarimbaLead(leadFreq);
+
+          const bassFreq = GROOVE_BASS[step];
+          if (bassFreq > 0) playGrooveBass(bassFreq);
+
+          if (CHORD_VOICINGS[step]) {
+            playChordPluck(CHORD_VOICINGS[step]);
+          }
+
+          // Beats 2 & 4 (steps 4, 12, 20, 28) get ASMR woodblock click; off-beats get soft shaker
+          if (step % 8 === 4) {
+            playPercussion(true);
+          } else if (step % 2 === 1) {
+            playPercussion(false);
+          }
+
+          stepIndex++;
+        }, STEP_MS);
+      }
+
+      // Pause/resume automatically when switching tabs or minimizing Android app
+      document.addEventListener('visibilitychange', () => {
+        if (!ctx) return;
+        if (document.hidden) {
+          syncBgmGain(true);
+        } else {
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          syncBgmGain(false);
+        }
+      });
+
+      function playTone(freq, type = 'sine', duration = 0.12, volume = 0.14, delay = 0) {
+        if (!soundEnabled) return;
+        try {
+          const audioCtx = ensureContext();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+          gain.gain.setValueAtTime(0.001, audioCtx.currentTime + delay);
+          gain.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + delay + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(audioCtx.currentTime + delay);
+          osc.stop(audioCtx.currentTime + delay + duration);
+        } catch (e) {}
+      }
+
+      return {
+        unlockOnFirstTouch: () => {
+          startBgmEngine();
+        },
+        setEnabled: (val) => {
+          soundEnabled = !!val;
+        },
+        isEnabled: () => soundEnabled,
+        toggle: () => {
+          soundEnabled = !soundEnabled;
+          if (soundEnabled) playTone(698.46, 'triangle', 0.12, 0.14);
+          return soundEnabled;
+        },
+        setBgmEnabled: (val) => {
+          bgmEnabled = !!val;
+          syncBgmGain(false);
+        },
+        isBgmEnabled: () => bgmEnabled,
+        toggleBgm: () => {
+          bgmEnabled = !bgmEnabled;
+          startBgmEngine();
+          syncBgmGain(false);
+          if (bgmEnabled) playMarimbaLead(880);
+          return bgmEnabled;
+        },
+        onAdStart: () => {
+          isAdPlaying = true;
+          syncBgmGain(true);
+        },
+        onAdEnd: () => {
+          isAdPlaying = false;
+          syncBgmGain(false);
+        },
+        // Crisp bubble/wood pop on tile select
+        tap: () => {
+          playTone(460, 'sine', 0.07, 0.13, 0);
+          playTone(690, 'triangle', 0.05, 0.07, 0.014);
+        },
+        // Smooth whoosh-snap on swap
+        slide: () => {
+          playTone(340, 'sine', 0.085, 0.09, 0);
+          playTone(490, 'sine', 0.085, 0.09, 0.038);
+        },
+        // Ascending musical chime on correct tile lock (pitch rises with combo streak!)
+        chime: (comboStreak = 1) => {
+          const boost = Math.pow(1.06, Math.min(comboStreak - 1, 8));
+          playTone(587.33 * boost, 'sine', 0.18, 0.14, 0);
+          playTone(880.00 * boost, 'triangle', 0.24, 0.13, 0.065);
+          playTone(1174.66 * boost, 'sine', 0.28, 0.08, 0.13);
+        },
+        // Magic Hint Sparkle Fanfare
+        magicHint: () => {
+          [698.46, 880.00, 1046.50, 1396.91].forEach((f, idx) => {
+            playTone(f, 'sine', 0.24, 0.11, idx * 0.07);
+          });
+        },
+        tick: () => playTone(920, 'sine', 0.045, 0.075),
+        timesUp: () => {
+          playTone(349.23, 'triangle', 0.2, 0.12, 0);
+          playTone(311.13, 'triangle', 0.2, 0.12, 0.16);
+          playTone(261.63, 'triangle', 0.34, 0.12, 0.32);
+        },
+        victory: () => {
+          [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach((freq, idx) => {
+            playTone(freq, 'triangle', 0.28, 0.14, idx * 0.085);
+          });
+        }
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 3: SVGArtBank (100 High-Detail 400x400 Illustrations: 3x3 -> 4x4 -> 5x5)
+       ========================================================================= */
+    const SVGArtBank = (() => {
+      const BASE_CHARACTERS = [
+        {
+          name: 'Jungle Lion',
+          emoji: '🦁',
+          foregroundSvg: `
+            <path d="M0,315 Q110,275 220,315 T400,305 L400,400 L0,400 Z" fill="#22c55e"/>
+            <ellipse cx="200" cy="368" rx="235" ry="58" fill="#4ade80"/>
+            <g fill="#ea580c">
+              <circle cx="200" cy="112" r="34"/><circle cx="250" cy="128" r="34"/><circle cx="280" cy="172" r="34"/>
+              <circle cx="276" cy="224" r="34"/><circle cx="240" cy="258" r="34"/><circle cx="160" cy="258" r="34"/>
+              <circle cx="124" cy="224" r="34"/><circle cx="120" cy="172" r="34"/><circle cx="150" cy="128" r="34"/>
+            </g>
+            <circle cx="200" cy="192" r="68" fill="#fcd34d"/>
+            <circle cx="176" cy="180" r="10" fill="#1e293b"/><circle cx="179" cy="176" r="3.5" fill="#fff"/>
+            <circle cx="224" cy="180" r="10" fill="#1e293b"/><circle cx="227" cy="176" r="3.5" fill="#fff"/>
+            <polygon points="188,198 212,198 200,212" fill="#9a3412"/>
+            <path d="M180,220 Q200,240 220,220" fill="none" stroke="#9a3412" stroke-width="5" stroke-linecap="round"/>
+            <ellipse cx="200" cy="322" rx="64" ry="52" fill="#fbbf24"/>
+            <circle cx="65" cy="348" r="10" fill="#f43f5e"/><circle cx="338" cy="342" r="11" fill="#facc15"/>
+          `
+        },
+        {
+          name: 'Bamboo Panda',
+          emoji: '🐼',
+          foregroundSvg: `
+            <rect x="28" y="0" width="22" height="400" fill="#16a34a" opacity="0.45"/>
+            <rect x="70" y="0" width="14" height="400" fill="#22c55e" opacity="0.35"/>
+            <rect x="342" y="0" width="24" height="400" fill="#15803d" opacity="0.45"/>
+            <ellipse cx="320" cy="80" rx="28" ry="11" fill="#16a34a" transform="rotate(-25 320 80)"/>
+            <ellipse cx="85" cy="110" rx="26" ry="10" fill="#22c55e" transform="rotate(20 85 110)"/>
+            <ellipse cx="200" cy="365" rx="235" ry="65" fill="#4ade80"/>
+            <circle cx="135" cy="120" r="34" fill="#1e293b"/>
+            <circle cx="265" cy="120" r="34" fill="#1e293b"/>
+            <ellipse cx="200" cy="310" rx="75" ry="62" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
+            <ellipse cx="200" cy="315" rx="52" ry="44" fill="#1e293b"/>
+            <circle cx="200" cy="195" r="78" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
+            <ellipse cx="168" cy="185" rx="22" ry="26" transform="rotate(-15 168 185)" fill="#1e293b"/>
+            <ellipse cx="232" cy="185" rx="22" ry="26" transform="rotate(15 232 185)" fill="#1e293b"/>
+            <circle cx="170" cy="183" r="7" fill="#ffffff"/><circle cx="230" cy="183" r="7" fill="#ffffff"/>
+            <ellipse cx="200" cy="212" rx="14" ry="9" fill="#1e293b"/>
+            <path d="M182,226 Q200,242 218,226" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+            <rect x="262" y="255" width="14" height="90" rx="6" fill="#22c55e"/>
+          `
+        },
+        {
+          name: 'Space Rocket',
+          emoji: '🚀',
+          foregroundSvg: `
+            <circle cx="320" cy="115" r="32" fill="#fb923c"/>
+            <ellipse cx="320" cy="115" rx="54" ry="12" fill="none" stroke="#fde047" stroke-width="6" transform="rotate(-18 320 115)"/>
+            <circle cx="72" cy="115" r="24" fill="#38bdf8"/>
+            <path d="M168,295 Q200,385 232,295 Z" fill="#f97316"/>
+            <path d="M182,295 Q200,355 218,295 Z" fill="#fde047"/>
+            <path d="M145,230 L102,298 L155,280 Z" fill="#ef4444"/>
+            <path d="M255,230 L298,298 L245,280 Z" fill="#ef4444"/>
+            <path d="M200,48 C255,95 262,190 250,290 L150,290 C138,190 145,95 200,48 Z" fill="#f8fafc"/>
+            <path d="M200,48 C228,76 242,102 248,125 L152,125 C158,102 172,76 200,48 Z" fill="#ef4444"/>
+            <circle cx="200" cy="188" r="36" fill="#38bdf8" stroke="#cbd5e1" stroke-width="8"/>
+            <circle cx="200" cy="193" r="17" fill="#fde68a"/>
+          `
+        },
+        {
+          name: 'Valley Dino',
+          emoji: '🦕',
+          foregroundSvg: `
+            <polygon points="245,325 318,138 390,325" fill="#78350f"/>
+            <polygon points="298,188 318,138 338,188" fill="#f97316"/>
+            <circle cx="318" cy="112" r="16" fill="#94a3b8" opacity="0.7"/>
+            <ellipse cx="200" cy="365" rx="240" ry="70" fill="#4ade80"/>
+            <path d="M125,295 Q60,295 45,255 Q85,265 135,255 Z" fill="#22c55e"/>
+            <rect x="135" y="295" width="32" height="58" rx="14" fill="#16a34a"/>
+            <rect x="200" y="295" width="32" height="58" rx="14" fill="#16a34a"/>
+            <ellipse cx="185" cy="265" rx="68" ry="52" fill="#22c55e"/>
+            <circle cx="165" cy="252" r="10" fill="#86efac"/><circle cx="195" cy="272" r="12" fill="#86efac"/>
+            <path d="M160,235 Q150,150 185,120 Q235,105 245,145 Q248,180 212,188 Q205,220 215,245 Z" fill="#22c55e"/>
+            <circle cx="215" cy="142" r="8" fill="#1e293b"/>
+            <path d="M205,165 Q225,178 240,162" fill="none" stroke="#14532d" stroke-width="4" stroke-linecap="round"/>
+          `
+        },
+        {
+          name: 'Ocean Submarine',
+          emoji: '🚢',
+          foregroundSvg: `
+            <circle cx="80" cy="90" r="14" fill="#bae6fd" opacity="0.55"/>
+            <circle cx="110" cy="60" r="9" fill="#bae6fd" opacity="0.55"/>
+            <circle cx="320" cy="80" r="16" fill="#bae6fd" opacity="0.55"/>
+            <ellipse cx="200" cy="375" rx="235" ry="55" fill="#fde047"/>
+            <path d="M45,355 Q55,315 45,285" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round"/>
+            <path d="M195,155 L195,95 L230,95" fill="none" stroke="#f59e0b" stroke-width="18" stroke-linecap="round"/>
+            <rect x="155" y="145" width="90" height="55" rx="18" fill="#facc15"/>
+            <ellipse cx="200" cy="240" rx="135" ry="68" fill="#facc15" stroke="#eab308" stroke-width="6"/>
+            <ellipse cx="55" cy="240" rx="12" ry="34" fill="#ef4444"/>
+            <circle cx="145" cy="240" r="24" fill="#e0f2fe" stroke="#0369a1" stroke-width="6"/>
+            <circle cx="205" cy="240" r="24" fill="#e0f2fe" stroke="#0369a1" stroke-width="6"/>
+            <circle cx="265" cy="240" r="24" fill="#e0f2fe" stroke="#0369a1" stroke-width="6"/>
+            <ellipse cx="330" cy="325" rx="24" ry="14" fill="#fb7185"/>
+            <polygon points="352,325 370,312 370,338" fill="#fb7185"/>
+          `
+        },
+        {
+          name: 'Magic Castle',
+          emoji: '🏰',
+          foregroundSvg: `
+            <path d="M30,270 A170,170 0 0,1 370,270" fill="none" stroke="#f87171" stroke-width="14"/>
+            <path d="M45,270 A155,155 0 0,1 355,270" fill="none" stroke="#facc15" stroke-width="14"/>
+            <path d="M60,270 A140,140 0 0,1 340,270" fill="none" stroke="#4ade80" stroke-width="14"/>
+            <ellipse cx="200" cy="365" rx="235" ry="70" fill="#4ade80"/>
+            <rect x="115" y="215" width="170" height="125" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+            <rect x="90" y="165" width="52" height="175" fill="#f1f5f9"/><polygon points="82,165 116,105 150,165" fill="#ec4899"/>
+            <rect x="258" y="165" width="52" height="175" fill="#f1f5f9"/><polygon points="250,165 284,105 318,165" fill="#ec4899"/>
+            <rect x="168" y="135" width="64" height="90" fill="#f8fafc"/><polygon points="158,135 200,68 242,135" fill="#8b5cf6"/>
+            <polygon points="200,68 232,78 200,88" fill="#facc15"/>
+            <path d="M170,340 L170,280 A30,30 0 0,1 230,280 L230,340 Z" fill="#92400e"/>
+          `
+        },
+        {
+          name: 'Starlight Unicorn',
+          emoji: '🦄',
+          foregroundSvg: `
+            <ellipse cx="200" cy="365" rx="235" ry="70" fill="#6ee7b7"/>
+            <circle cx="135" cy="175" r="36" fill="#f43f5e"/>
+            <circle cx="125" cy="215" r="36" fill="#fb923c"/>
+            <circle cx="130" cy="255" r="36" fill="#38bdf8"/>
+            <polygon points="210,115 245,45 248,125" fill="#facc15" stroke="#eab308" stroke-width="3"/>
+            <path d="M165,330 L165,175 Q165,115 225,115 Q285,115 290,170 Q292,205 245,212 L245,330 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="4"/>
+            <circle cx="235" cy="162" r="9" fill="#1e293b"/><circle cx="238" cy="159" r="3" fill="#fff"/>
+            <ellipse cx="265" cy="182" rx="12" ry="8" fill="#f472b6" opacity="0.65"/>
+            <path d="M245,192 Q262,204 276,190" fill="none" stroke="#ec4899" stroke-width="4" stroke-linecap="round"/>
+          `
+        },
+        {
+          name: 'Circus Elephant',
+          emoji: '🐘',
+          foregroundSvg: `
+            <polygon points="0,0 70,0 35,38" fill="#f43f5e"/><polygon points="70,0 140,0 105,38" fill="#38bdf8"/>
+            <polygon points="260,0 330,0 295,38" fill="#38bdf8"/><polygon points="330,0 400,0 365,38" fill="#f43f5e"/>
+            <ellipse cx="200" cy="365" rx="235" ry="70" fill="#4ade80"/>
+            <ellipse cx="105" cy="195" rx="58" ry="72" fill="#93c5fd" stroke="#60a5fa" stroke-width="5"/>
+            <ellipse cx="105" cy="195" rx="34" ry="46" fill="#fbcfe8"/>
+            <ellipse cx="295" cy="195" rx="58" ry="72" fill="#93c5fd" stroke="#60a5fa" stroke-width="5"/>
+            <ellipse cx="295" cy="195" rx="34" ry="46" fill="#fbcfe8"/>
+            <ellipse cx="200" cy="300" rx="82" ry="65" fill="#60a5fa"/>
+            <circle cx="200" cy="190" r="76" fill="#93c5fd"/>
+            <polygon points="175,120 200,65 225,120" fill="#f43f5e"/>
+            <circle cx="200" cy="62" r="10" fill="#facc15"/>
+            <circle cx="172" cy="175" r="9" fill="#1e293b"/><circle cx="228" cy="175" r="9" fill="#1e293b"/>
+            <path d="M185,205 Q185,275 235,265 Q255,260 245,240 Q235,230 220,242 Q212,248 212,205 Z" fill="#60a5fa"/>
+            <circle cx="325" cy="315" r="24" fill="#facc15" stroke="#f43f5e" stroke-width="5"/>
+          `
+        },
+        {
+          name: 'Cyber Robot',
+          emoji: '🤖',
+          foregroundSvg: `
+            <rect x="42" y="210" width="52" height="24" rx="10" fill="#94a3b8"/>
+            <rect x="306" y="210" width="52" height="24" rx="10" fill="#94a3b8"/>
+            <line x1="200" y1="85" x2="200" y2="42" stroke="#64748b" stroke-width="8"/>
+            <circle cx="200" cy="36" r="14" fill="#ef4444"/>
+            <rect x="115" y="85" width="170" height="125" rx="28" fill="#cbd5e1" stroke="#64748b" stroke-width="6"/>
+            <rect x="135" y="110" width="130" height="55" rx="16" fill="#1e293b"/>
+            <circle cx="168" cy="138" r="14" fill="#38bdf8"/><circle cx="172" cy="134" r="4" fill="#fff"/>
+            <circle cx="232" cy="138" r="14" fill="#38bdf8"/><circle cx="236" cy="134" r="4" fill="#fff"/>
+            <rect x="165" y="180" width="70" height="12" rx="6" fill="#facc15"/>
+            <rect x="105" y="225" width="190" height="135" rx="24" fill="#94a3b8" stroke="#64748b" stroke-width="6"/>
+            <rect x="145" y="255" width="110" height="65" rx="12" fill="#f8fafc"/>
+            <circle cx="172" cy="288" r="12" fill="#22c55e"/>
+            <circle cx="202" cy="288" r="12" fill="#facc15"/>
+            <circle cx="232" cy="288" r="12" fill="#ef4444"/>
+          `
+        },
+        {
+          name: 'Royal Dragon',
+          emoji: '🐉',
+          foregroundSvg: `
+            <polygon points="145,95 160,48 200,82 240,48 255,95" fill="#facc15" stroke="#eab308" stroke-width="4"/>
+            <path d="M125,210 Q42,135 52,248 Q95,235 130,255 Z" fill="#f43f5e"/>
+            <path d="M275,210 Q358,135 348,248 Q305,235 270,255 Z" fill="#f43f5e"/>
+            <ellipse cx="200" cy="285" rx="75" ry="65" fill="#10b981"/>
+            <ellipse cx="200" cy="292" rx="45" ry="44" fill="#fde047"/>
+            <circle cx="200" cy="175" r="68" fill="#10b981"/>
+            <circle cx="175" cy="162" r="10" fill="#1e293b"/><circle cx="178" cy="158" r="3.5" fill="#fff"/>
+            <circle cx="225" cy="162" r="10" fill="#1e293b"/><circle cx="228" cy="158" r="3.5" fill="#fff"/>
+            <path d="M178,195 Q200,218 222,195" fill="none" stroke="#064e3b" stroke-width="5" stroke-linecap="round"/>
+            <path d="M172,330 L228,330 L218,365 L182,365 Z" fill="#facc15"/>
+            <rect x="165" y="365" width="70" height="16" rx="6" fill="#eab308"/>
+            <circle cx="95" cy="368" r="14" fill="#facc15"/><circle cx="305" cy="368" r="14" fill="#38bdf8"/>
+          `
+        }
+      ];
+
+      // 10 Distinct World Backdrops & Ambient Sky Decorations so every level 1–100 feels fresh
+      const WORLD_THEMES = [
+        {
+          prefix: 'Sunny',
+          c1: '#38bdf8',
+          c2: '#bae6fd',
+          decor: `
+            <circle cx="335" cy="65" r="36" fill="#facc15"/><circle cx="335" cy="65" r="46" fill="#fde047" opacity="0.35"/>
+            <g fill="#ffffff" opacity="0.9"><circle cx="70" cy="68" r="22"/><circle cx="95" cy="62" r="26"/><circle cx="120" cy="70" r="20"/></g>
+          `
+        },
+        {
+          prefix: 'Minty',
+          c1: '#a7f3d0',
+          c2: '#ecfccb',
+          decor: `
+            <circle cx="65" cy="68" r="28" fill="#fde047" opacity="0.8"/>
+            <g fill="#10b981" opacity="0.25"><circle cx="335" cy="65" r="24"/><circle cx="355" cy="95" r="16"/></g>
+          `
+        },
+        {
+          prefix: 'Starry',
+          c1: '#0f172a',
+          c2: '#312e81',
+          decor: `
+            <g fill="#fde047">
+              <circle cx="55" cy="55" r="5"/><circle cx="145" cy="40" r="4"/><circle cx="330" cy="70" r="6"/>
+              <circle cx="65" cy="285" r="5"/><circle cx="345" cy="275" r="5"/><circle cx="95" cy="175" r="4"/>
+            </g>
+          `
+        },
+        {
+          prefix: 'Sunset',
+          c1: '#fdba74',
+          c2: '#fef08a',
+          decor: `
+            <circle cx="200" cy="82" r="44" fill="#fb7185" opacity="0.45"/>
+            <g fill="#ffffff" opacity="0.65"><circle cx="315" cy="68" r="20"/><circle cx="338" cy="64" r="24"/></g>
+          `
+        },
+        {
+          prefix: 'Ocean',
+          c1: '#38bdf8',
+          c2: '#0284c7',
+          decor: `
+            <g fill="#e0f2fe" opacity="0.55">
+              <circle cx="68" cy="85" r="14"/><circle cx="98" cy="55" r="9"/><circle cx="332" cy="78" r="16"/><circle cx="305" cy="115" r="10"/>
+            </g>
+          `
+        },
+        {
+          prefix: 'Candy',
+          c1: '#fbcfe8',
+          c2: '#e0e7ff',
+          decor: `
+            <g fill="#f472b6" opacity="0.45"><circle cx="65" cy="68" r="18"/><circle cx="335" cy="75" r="22"/></g>
+            <g fill="#facc15" opacity="0.7"><circle cx="115" cy="52" r="7"/><circle cx="290" cy="54" r="8"/></g>
+          `
+        },
+        {
+          prefix: 'Mystic',
+          c1: '#e9d5ff',
+          c2: '#dbeafe',
+          decor: `
+            <g fill="#a855f7" opacity="0.3"><circle cx="72" cy="72" r="25"/><circle cx="332" cy="68" r="20"/></g>
+            <g fill="#facc15"><circle cx="325" cy="65" r="7"/><circle cx="350" cy="115" r="5"/><circle cx="65" cy="245" r="6"/></g>
+          `
+        },
+        {
+          prefix: 'Golden',
+          c1: '#fde68a',
+          c2: '#fed7aa',
+          decor: `
+            <g fill="#f59e0b" opacity="0.32"><circle cx="75" cy="75" r="30"/><circle cx="330" cy="80" r="24"/></g>
+            <g fill="#ffffff" opacity="0.75"><circle cx="295" cy="58" r="16"/><circle cx="315" cy="55" r="20"/></g>
+          `
+        },
+        {
+          prefix: 'Arctic',
+          c1: '#bae6fd',
+          c2: '#f0f9ff',
+          decor: `
+            <g fill="#ffffff" opacity="0.85">
+              <circle cx="62" cy="64" r="8"/><circle cx="122" cy="48" r="6"/><circle cx="335" cy="68" r="9"/><circle cx="288" cy="96" r="6"/>
+            </g>
+          `
+        },
+        {
+          prefix: 'Royal',
+          c1: '#1e1b4b',
+          c2: '#701a75',
+          decor: `
+            <g fill="#fde047">
+              <circle cx="65" cy="70" r="6"/><circle cx="335" cy="65" r="7"/>
+              <circle cx="55" cy="240" r="5"/><circle cx="345" cy="250" r="6"/><circle cx="200" cy="36" r="6"/>
+            </g>
+          `
+        }
+      ];
+
+      // Build all 100 levels procedurally with stepped difficulty (1-15: 3x3, 16-50: 4x4, 51-100: 5x5)
+      const LEVELS = Array.from({ length: 100 }, (_, idx) => {
+        const levelNum = idx + 1;
+        const charObj = BASE_CHARACTERS[idx % BASE_CHARACTERS.length];
+        const themeObj = WORLD_THEMES[(idx + Math.floor(idx / 10)) % WORLD_THEMES.length];
+
+        let gridSize = 3;
+        if (levelNum >= 51) gridSize = 5;
+        else if (levelNum >= 16) gridSize = 4;
+
+        const isFinal = levelNum === 100;
+        const title = isFinal
+          ? 'Ultimate Royal Dragon'
+          : `${themeObj.prefix} ${charObj.name}`;
+
+        const innerSvg = `
+          <defs>
+            <linearGradient id="lvlBgGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${themeObj.c1}"/><stop offset="100%" stop-color="${themeObj.c2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="400" fill="url(#lvlBgGrad)"/>
+          ${themeObj.decor}
+          ${charObj.foregroundSvg}
+        `;
+
+        return {
+          level: levelNum,
+          title,
+          emoji: isFinal ? '👑' : charObj.emoji,
+          gridSize,
+          isFinal,
+          innerSvg
+        };
+      });
+
+      // Build exact SVG viewBox slice for zero-blur vector rendering at any DPI
+      function buildTileSvg(levelObj, pieceIndex) {
+        const size = levelObj.gridSize;
+        const step = 400 / size;
+        const row = Math.floor(pieceIndex / size);
+        const col = pieceIndex % size;
+        const vx = col * step;
+        const vy = row * step;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${step} ${step}" preserveAspectRatio="none">${levelObj.innerSvg}</svg>`;
+      }
+
+      function buildFullSvg(levelObj) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" class="w-full h-full block">${levelObj.innerSvg}</svg>`;
+      }
+
+      return {
+        TOTAL_LEVELS: 100,
+        getAll: () => LEVELS,
+        getLevel: (num) => LEVELS[num - 1] || LEVELS[0],
+        buildTileSvg,
+        buildFullSvg
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 4: GameState (localStorage Persistence + Combo Streak + 01:30 Timer)
+       ========================================================================= */
+    const GameState = (() => {
+      const STORAGE_KEY = 'kids_puzzle_adventure_v3';
+      const INITIAL_SECONDS = 90; // 01:30 (1 minute 30 seconds)
+      const EXTRA_AD_SECONDS = 45; // +45s Rewarded Ad boost
+
+      function loadSaved() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (parsed && typeof parsed === 'object') {
+            return {
+              unlockedLevel: parsed.unlockedLevel || 1,
+              stars: parsed.stars || {},
+              soundEnabled: parsed.soundEnabled !== undefined ? parsed.soundEnabled : true,
+              bgmEnabled: parsed.bgmEnabled !== undefined ? parsed.bgmEnabled : true
+            };
+          }
+        } catch (e) {}
+        return { unlockedLevel: 1, stars: {}, soundEnabled: true, bgmEnabled: true };
+      }
+
+      const saved = loadSaved();
+      AudioEngine.setEnabled(saved.soundEnabled);
+      AudioEngine.setBgmEnabled(saved.bgmEnabled);
+
+      const state = {
+        unlockedLevel: saved.unlockedLevel,
+        stars: saved.stars,
+        soundEnabled: saved.soundEnabled,
+        bgmEnabled: saved.bgmEnabled,
+        currentLevel: 1,
+        timeLeft: INITIAL_SECONDS,
+        maxBarTime: INITIAL_SECONDS,
+        elapsedSeconds: 0,
+        isPaused: false,
+        isCompleted: false,
+        moves: 0,
+        comboStreak: 0,
+        bestCombo: 1,
+        tiles: [],
+        selectedPos: null,
+        hintHighlightSlots: []
+      };
+
+      function persist() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              unlockedLevel: state.unlockedLevel,
+              stars: state.stars,
+              soundEnabled: state.soundEnabled,
+              bgmEnabled: state.bgmEnabled
+            })
+          );
+        } catch (e) {}
+      }
+
+      return {
+        INITIAL_SECONDS,
+        EXTRA_AD_SECONDS,
+        data: state,
+        persist,
+        getTotalStars: () => Object.values(state.stars).reduce((sum, s) => sum + s, 0),
+        resetAll: () => {
+          state.unlockedLevel = 1;
+          state.stars = {};
+          persist();
+        }
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 5: PuzzleEngine (Zero-Freebie Derangement, Combo Streak, Drag & Tap)
+       ========================================================================= */
+    const PuzzleEngine = (() => {
+      let timerHandle = null;
+      let magicHintTimeout = null;
+      let magicHintCountdownInterval = null;
+
+      // Cached DOM References
+      const dom = {
+        hudLevelTag: document.getElementById('hudLevelTag'),
+        hudLevelTitle: document.getElementById('hudLevelTitle'),
+        totalStarsLabel: document.getElementById('totalStarsLabel'),
+        bgmToggleBtn: document.getElementById('bgmToggleBtn'),
+        soundToggleBtn: document.getElementById('soundToggleBtn'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        openMapBtn: document.getElementById('openMapBtn'),
+        targetThumbBox: document.getElementById('targetThumbBox'),
+        movesText: document.getElementById('movesText'),
+        comboBadge: document.getElementById('comboBadge'),
+        timerPill: document.getElementById('timerPill'),
+        timerText: document.getElementById('timerText'),
+        timerProgressBar: document.getElementById('timerProgressBar'),
+        hintAdBtn: document.getElementById('hintAdBtn'),
+        magicHintCard: document.getElementById('magicHintCard'),
+        hintArtHolder: document.getElementById('hintArtHolder'),
+        hintCountdownTag: document.getElementById('hintCountdownTag'),
+        puzzleGrid: document.getElementById('puzzleGrid'),
+        dragGhost: document.getElementById('dragGhost'),
+        // Modals
+        timesUpModal: document.getElementById('timesUpModal'),
+        watchAdExtraTimeBtn: document.getElementById('watchAdExtraTimeBtn'),
+        tryAgainBtn: document.getElementById('tryAgainBtn'),
+        winModal: document.getElementById('winModal'),
+        winEmoji: document.getElementById('winEmoji'),
+        winTitle: document.getElementById('winTitle'),
+        winSubtitle: document.getElementById('winSubtitle'),
+        winStarsRow: document.getElementById('winStarsRow'),
+        winTimeLeft: document.getElementById('winTimeLeft'),
+        winMoves: document.getElementById('winMoves'),
+        winBestCombo: document.getElementById('winBestCombo'),
+        winMapBtn: document.getElementById('winMapBtn'),
+        nextLevelBtn: document.getElementById('nextLevelBtn'),
+        pauseModal: document.getElementById('pauseModal'),
+        resumeBtn: document.getElementById('resumeBtn'),
+        pauseRestartBtn: document.getElementById('pauseRestartBtn'),
+        pauseMapBtn: document.getElementById('pauseMapBtn'),
+        levelMapModal: document.getElementById('levelMapModal'),
+        worldTabsRow: document.getElementById('worldTabsRow'),
+        levelMapGrid: document.getElementById('levelMapGrid'),
+        mapStarsSummary: document.getElementById('mapStarsSummary'),
+        closeMapBtn: document.getElementById('closeMapBtn'),
+        resetProgressBtn: document.getElementById('resetProgressBtn'),
+        confettiCanvas: document.getElementById('confettiCanvas')
+      };
+
+      // Format seconds into MM:SS (e.g., 90 -> "01:30")
+      function formatMMSS(sec) {
+        const clamped = Math.max(0, sec);
+        const m = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const s = String(clamped % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateComboBadge() {
+        const streak = GameState.data.comboStreak;
+        if (streak >= 2) {
+          dom.comboBadge.textContent = `🔥 x${streak}`;
+          dom.comboBadge.classList.remove('hidden');
+        } else {
+          dom.comboBadge.classList.add('hidden');
+        }
+      }
+
+      function updateTimerVisuals() {
+        const { timeLeft, maxBarTime } = GameState.data;
+        dom.timerText.textContent = formatMMSS(timeLeft);
+
+        const pct = Math.max(0, Math.min(100, (timeLeft / maxBarTime) * 100));
+        dom.timerProgressBar.style.width = `${pct}%`;
+
+        // Color states: Emerald (>30s), Warm Amber (<=30s), Pulsing Coral Red (<=10s)
+        if (timeLeft <= 10) {
+          dom.timerPill.className = 'timer-urgent flex items-center gap-1.5 bg-rose-100 text-rose-700 px-3.5 py-1.5 rounded-2xl font-bold text-lg shadow-inner';
+          dom.timerProgressBar.className = 'h-full rounded-full bg-rose-500 transition-all duration-300';
+        } else if (timeLeft <= 30) {
+          dom.timerPill.className = 'flex items-center gap-1.5 bg-amber-100 text-amber-800 px-3.5 py-1.5 rounded-2xl font-bold text-lg shadow-inner transition-colors';
+          dom.timerProgressBar.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
+        } else {
+          dom.timerPill.className = 'flex items-center gap-1.5 bg-emerald-100 text-emerald-800 px-3.5 py-1.5 rounded-2xl font-bold text-lg shadow-inner transition-colors';
+          dom.timerProgressBar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-300';
+        }
+      }
+
+      function startTimer(seconds) {
+        clearInterval(timerHandle);
+        GameState.data.timeLeft = seconds;
+        GameState.data.maxBarTime = Math.max(GameState.INITIAL_SECONDS, seconds);
+        GameState.data.isPaused = false;
+        updateTimerVisuals();
+
+        timerHandle = setInterval(() => {
+          if (GameState.data.isPaused || GameState.data.isCompleted) return;
+
+          GameState.data.timeLeft--;
+          GameState.data.elapsedSeconds++;
+          updateTimerVisuals();
+
+          if (GameState.data.timeLeft > 0 && GameState.data.timeLeft <= 10) {
+            AudioEngine.tick();
+          }
+
+          if (GameState.data.timeLeft <= 0) {
+            clearInterval(timerHandle);
+            onTimerExpired();
+          }
+        }, 1000);
+      }
+
+      function onTimerExpired() {
+        GameState.data.isPaused = true;
+        clearDragState();
+        AudioEngine.timesUp();
+        dom.timesUpModal.classList.remove('hidden');
+      }
+
+      // Zero-Freebie Derangement Shuffle: guarantees 100% of tiles start in WRONG slots
+      // and avoids keeping adjacent solved pairs together
+      function createHardDerangement(totalPieces) {
+        const base = Array.from({ length: totalPieces }, (_, i) => i);
+        let bestCandidate = null;
+        let lowestAdjacencyScore = Infinity;
+
+        for (let attempt = 0; attempt < 40; attempt++) {
+          const arr = [...base];
+          // Sattolo's cyclic derangement guarantees arr[i] !== i for every index i
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * i); // strictly < i
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+
+          // Count consecutive neighbors that stayed in relative order (arr[k+1] === arr[k] + 1)
+          let adjScore = 0;
+          for (let k = 0; k < arr.length - 1; k++) {
+            if (arr[k + 1] === arr[k] + 1) adjScore++;
+          }
+
+          if (adjScore < lowestAdjacencyScore) {
+            lowestAdjacencyScore = adjScore;
+            bestCandidate = arr;
+          }
+          if (adjScore === 0) break;
+        }
+
+        return bestCandidate;
+      }
+
+      /* -------------------- Pointer Drag-and-Drop + Tap-to-Swap -------------------- */
+      let dragState = {
+        active: false,
+        sourcePos: null,
+        targetPos: null,
+        startX: 0,
+        startY: 0,
+        moved: false
+      };
+
+      function clearDragState() {
+        dragState.active = false;
+        dragState.sourcePos = null;
+        dragState.targetPos = null;
+        dragState.moved = false;
+        dom.dragGhost.style.display = 'none';
+        dom.dragGhost.innerHTML = '';
+        dom.puzzleGrid.querySelectorAll('.puzzle-tile').forEach((el) => {
+          el.classList.remove('dragging-source', 'drop-target');
+        });
+      }
+
+      function attachBoardInteractions() {
+        dom.puzzleGrid.addEventListener('pointerdown', (e) => {
+          if (GameState.data.isPaused || GameState.data.isCompleted) return;
+          const tileEl = e.target.closest('.puzzle-tile');
+          if (!tileEl) return;
+
+          const pos = Number(tileEl.dataset.pos);
+          dragState.active = true;
+          dragState.sourcePos = pos;
+          dragState.targetPos = null;
+          dragState.startX = e.clientX;
+          dragState.startY = e.clientY;
+          dragState.moved = false;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!dragState.active) return;
+
+          const dx = e.clientX - dragState.startX;
+          const dy = e.clientY - dragState.startY;
+
+          // Activate drag ghost once finger moves > 8px
+          if (!dragState.moved && Math.hypot(dx, dy) > 8) {
+            dragState.moved = true;
+            GameState.data.selectedPos = null;
+            const sourceTile = dom.puzzleGrid.querySelector(`.puzzle-tile[data-pos="${dragState.sourcePos}"]`);
+            if (sourceTile) {
+              const rect = sourceTile.getBoundingClientRect();
+              sourceTile.classList.add('dragging-source');
+              dom.dragGhost.style.width = `${rect.width}px`;
+              dom.dragGhost.style.height = `${rect.height}px`;
+              dom.dragGhost.innerHTML = sourceTile.querySelector('svg').outerHTML;
+              dom.dragGhost.style.display = 'block';
+            }
+          }
+
+          if (dragState.moved) {
+            dom.dragGhost.style.left = `${e.clientX}px`;
+            dom.dragGhost.style.top = `${e.clientY}px`;
+
+            // Highlight hovered drop target tile
+            const elemBelow = document.elementFromPoint(e.clientX, e.clientY);
+            const hoverTile = elemBelow ? elemBelow.closest('.puzzle-tile') : null;
+            const newTarget = hoverTile ? Number(hoverTile.dataset.pos) : null;
+
+            if (newTarget !== dragState.targetPos) {
+              dom.puzzleGrid.querySelectorAll('.puzzle-tile').forEach((el) => el.classList.remove('drop-target'));
+              if (newTarget !== null && newTarget !== dragState.sourcePos) {
+                hoverTile.classList.add('drop-target');
+              }
+              dragState.targetPos = newTarget;
+            }
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          if (!dragState.active) return;
+
+          const { sourcePos, targetPos, moved } = dragState;
+          clearDragState();
+
+          if (GameState.data.isPaused || GameState.data.isCompleted) return;
+
+          if (moved) {
+            if (targetPos !== null && targetPos !== sourcePos) {
+              swapTiles(sourcePos, targetPos);
+            } else {
+              renderBoard();
+            }
+          } else {
+            // Treated as a crisp Tap-to-Swap action
+            handleTileTap(sourcePos);
+          }
+        });
+
+        window.addEventListener('pointercancel', clearDragState);
+      }
+
+      function handleTileTap(pos) {
+        const currentSelected = GameState.data.selectedPos;
+        if (currentSelected === null) {
+          AudioEngine.tap();
+          GameState.data.selectedPos = pos;
+          renderBoard();
+        } else if (currentSelected === pos) {
+          AudioEngine.tap();
+          GameState.data.selectedPos = null;
+          renderBoard();
+        } else {
+          GameState.data.selectedPos = null;
+          swapTiles(currentSelected, pos);
+        }
+      }
+
+      function swapTiles(posA, posB) {
+        const tiles = GameState.data.tiles;
+        const wasACorrect = tiles[posA] === posA;
+        const wasBCorrect = tiles[posB] === posB;
+
+        [tiles[posA], tiles[posB]] = [tiles[posB], tiles[posA]];
+        GameState.data.moves++;
+        dom.movesText.textContent = GameState.data.moves;
+
+        // Clear any active hint highlights once player makes a move
+        if (GameState.data.hintHighlightSlots.length > 0) {
+          clearMagicHint();
+        }
+
+        const isANowCorrect = tiles[posA] === posA && !wasACorrect;
+        const isBNowCorrect = tiles[posB] === posB && !wasBCorrect;
+
+        // Update Combo Streak on newly solved tiles
+        if (isANowCorrect || isBNowCorrect) {
+          const gained = (isANowCorrect ? 1 : 0) + (isBNowCorrect ? 1 : 0);
+          GameState.data.comboStreak += gained;
+          GameState.data.bestCombo = Math.max(GameState.data.bestCombo, GameState.data.comboStreak);
+          updateComboBadge();
+          AudioEngine.chime(GameState.data.comboStreak);
+        } else {
+          GameState.data.comboStreak = 0;
+          updateComboBadge();
+          AudioEngine.slide();
+        }
+
+        renderBoard();
+
+        if (tiles.every((pieceIdx, slotIdx) => pieceIdx === slotIdx)) {
+          onPuzzleSolved();
+        }
+      }
+
+      function clearMagicHint() {
+        clearTimeout(magicHintTimeout);
+        clearInterval(magicHintCountdownInterval);
+        GameState.data.hintHighlightSlots = [];
+        dom.magicHintCard.classList.add('hidden');
+      }
+
+      // Finds two misplaced tiles that belong to each other (or first misplaced pair) and highlights them for 4 seconds
+      function triggerMagicHintVisuals() {
+        clearMagicHint();
+        const tiles = GameState.data.tiles;
+        const misplaced = [];
+
+        for (let slot = 0; slot < tiles.length; slot++) {
+          if (tiles[slot] !== slot) {
+            misplaced.push(slot);
+          }
+        }
+
+        if (misplaced.length >= 2) {
+          const firstSlot = misplaced[0];
+          const neededPiece = firstSlot;
+          const partnerSlot = tiles.indexOf(neededPiece);
+          GameState.data.hintHighlightSlots =
+            partnerSlot !== -1 && partnerSlot !== firstSlot
+              ? [firstSlot, partnerSlot]
+              : [misplaced[0], misplaced[1]];
+        }
+
+        AudioEngine.magicHint();
+        renderBoard();
+
+        let hintSec = 4;
+        dom.hintCountdownTag.textContent = `${hintSec}s`;
+        dom.magicHintCard.classList.remove('hidden');
+
+        // Pause timer during the 4s Magic Hint showcase so kids can inspect peacefully
+        GameState.data.isPaused = true;
+
+        magicHintCountdownInterval = setInterval(() => {
+          hintSec--;
+          if (hintSec > 0) {
+            dom.hintCountdownTag.textContent = `${hintSec}s`;
+          } else {
+            clearInterval(magicHintCountdownInterval);
+          }
+        }, 1000);
+
+        magicHintTimeout = setTimeout(() => {
+          clearMagicHint();
+          renderBoard();
+          if (!GameState.data.isCompleted && GameState.data.timeLeft > 0) {
+            GameState.data.isPaused = false;
+          }
+        }, 4000);
+      }
+
+      function renderBoard() {
+        const levelObj = SVGArtBank.getLevel(GameState.data.currentLevel);
+        const size = levelObj.gridSize;
+        dom.puzzleGrid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+        dom.puzzleGrid.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+        dom.puzzleGrid.innerHTML = '';
+
+        GameState.data.tiles.forEach((pieceIdx, slotIdx) => {
+          const tile = document.createElement('div');
+          tile.className = 'puzzle-tile';
+          tile.dataset.pos = slotIdx;
+          tile.innerHTML = SVGArtBank.buildTileSvg(levelObj, pieceIdx);
+
+          if (pieceIdx === slotIdx) {
+            tile.classList.add('correct');
+            const sparkle = document.createElement('span');
+            sparkle.className = 'sparkle-badge';
+            sparkle.textContent = '✨';
+            tile.appendChild(sparkle);
+          }
+
+          if (GameState.data.selectedPos === slotIdx) {
+            tile.classList.add('selected');
+          }
+
+          if (GameState.data.hintHighlightSlots.includes(slotIdx)) {
+            tile.classList.add('hint-highlight');
+            const swapArrow = document.createElement('span');
+            swapArrow.className = 'hint-swap-badge';
+            swapArrow.textContent = '🔄';
+            tile.appendChild(swapArrow);
+          }
+
+          dom.puzzleGrid.appendChild(tile);
+        });
+      }
+
+      function loadLevel(levelNum) {
+        clearMagicHint();
+        const levelObj = SVGArtBank.getLevel(levelNum);
+        GameState.data.currentLevel = levelObj.level;
+        GameState.data.isCompleted = false;
+        GameState.data.isPaused = false;
+        GameState.data.moves = 0;
+        GameState.data.comboStreak = 0;
+        GameState.data.bestCombo = 1;
+        GameState.data.elapsedSeconds = 0;
+        GameState.data.selectedPos = null;
+        GameState.data.hintHighlightSlots = [];
+
+        // Update HUD & Thumbnails
+        dom.hudLevelTag.textContent = `LVL ${levelObj.level}/100 (${levelObj.gridSize}×${levelObj.gridSize})`;
+        dom.hudLevelTitle.textContent = `${levelObj.emoji} ${levelObj.title}`;
+        dom.totalStarsLabel.textContent = `${GameState.getTotalStars()}/300`;
+        dom.movesText.textContent = '0';
+        updateComboBadge();
+
+        const fullSvgMarkup = SVGArtBank.buildFullSvg(levelObj);
+        dom.targetThumbBox.innerHTML = fullSvgMarkup;
+        dom.hintArtHolder.innerHTML = fullSvgMarkup;
+
+        // Zero-freebie derangement shuffle (0 tiles solved at start)
+        const totalPieces = levelObj.gridSize * levelObj.gridSize;
+        GameState.data.tiles = createHardDerangement(totalPieces);
+        renderBoard();
+
+        // Start 01:30 (90s) countdown
+        startTimer(GameState.INITIAL_SECONDS);
+      }
+
+      /* -------------------- Victory & Star Rating -------------------- */
+      function onPuzzleSolved() {
+        GameState.data.isCompleted = true;
+        clearInterval(timerHandle);
+        AudioEngine.victory();
+        launchConfetti();
+
+        const { timeLeft, moves, bestCombo, currentLevel } = GameState.data;
+        // 3 stars if >= 40s left, 2 stars if >= 15s left, 1 star otherwise
+        const earnedStars = timeLeft >= 40 ? 3 : timeLeft >= 15 ? 2 : 1;
+
+        const prevStars = GameState.data.stars[currentLevel] || 0;
+        GameState.data.stars[currentLevel] = Math.max(prevStars, earnedStars);
+
+        if (currentLevel < 100) {
+          GameState.data.unlockedLevel = Math.max(GameState.data.unlockedLevel, currentLevel + 1);
+        }
+        GameState.persist();
+        dom.totalStarsLabel.textContent = `${GameState.getTotalStars()}/300`;
+
+        const isGrandFinale = currentLevel === 100;
+        dom.winEmoji.textContent = isGrandFinale ? '🏆' : '🎉';
+        dom.winTitle.textContent = isGrandFinale ? 'Grand Champion!' : `Level ${currentLevel} Complete!`;
+        dom.winSubtitle.textContent = isGrandFinale
+          ? 'You conquered all 100 puzzles! Ultimate Champion!'
+          : 'Awesome skills! Ready for the next challenge?';
+
+        dom.winStarsRow.innerHTML = '';
+        for (let i = 1; i <= 3; i++) {
+          const star = document.createElement('span');
+          star.textContent = i <= earnedStars ? '⭐' : '☆';
+          star.className = i <= earnedStars ? 'star-pop inline-block' : 'text-slate-300 inline-block';
+          star.style.animationDelay = `${(i - 1) * 0.14}s`;
+          dom.winStarsRow.appendChild(star);
+        }
+
+        dom.winTimeLeft.textContent = formatMMSS(timeLeft);
+        dom.winMoves.textContent = moves;
+        dom.winBestCombo.textContent = `x${bestCombo}`;
+        dom.nextLevelBtn.textContent = isGrandFinale ? 'Play Again ↻' : 'Next Level ➔';
+
+        setTimeout(() => {
+          dom.winModal.classList.remove('hidden');
+        }, 420);
+      }
+
+      /* -------------------- Level Map Modal (100 Levels with World Tabs) -------------------- */
+      let activeWorldStart = 1;
+      const WORLD_RANGES = [
+        { start: 1, end: 20, label: '1–20 🌱' },
+        { start: 21, end: 40, label: '21–40 🌿' },
+        { start: 41, end: 60, label: '41–60 🔥' },
+        { start: 61, end: 80, label: '61–80 ⚡' },
+        { start: 81, end: 100, label: '81–100 👑' }
+      ];
+
+      function renderWorldTabs() {
+        dom.worldTabsRow.innerHTML = '';
+        WORLD_RANGES.forEach((range) => {
+          const isActive = activeWorldStart === range.start;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = range.label;
+          btn.className = isActive
+            ? 'btn-chunky px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shrink-0'
+            : 'btn-chunky px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold shrink-0';
+
+          btn.addEventListener('click', () => {
+            AudioEngine.tap();
+            activeWorldStart = range.start;
+            renderWorldTabs();
+            renderLevelMapGrid();
+          });
+
+          dom.worldTabsRow.appendChild(btn);
+        });
+      }
+
+      function renderLevelMapGrid() {
+        dom.levelMapGrid.innerHTML = '';
+        const endLvl = Math.min(100, activeWorldStart + 19);
+
+        for (let lvlNum = activeWorldStart; lvlNum <= endLvl; lvlNum++) {
+          const levelObj = SVGArtBank.getLevel(lvlNum);
+          const isUnlocked = lvlNum <= GameState.data.unlockedLevel;
+          const starsEarned = GameState.data.stars[lvlNum] || 0;
+          const isCurrent = lvlNum === GameState.data.currentLevel;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.disabled = !isUnlocked;
+
+          const borderStyle = isCurrent
+            ? 'border-amber-400 bg-amber-50/90 ring-2 ring-amber-300'
+            : isUnlocked
+              ? 'border-slate-200 bg-white hover:border-indigo-300'
+              : 'border-slate-200 bg-slate-100 opacity-70';
+
+          card.className = `btn-chunky p-2.5 rounded-2xl border-2 text-left flex items-center gap-2.5 ${borderStyle}`;
+
+          const thumbHtml = isUnlocked
+            ? `<div class="w-11 h-11 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-sky-50">${SVGArtBank.buildFullSvg(levelObj)}</div>`
+            : `<div class="w-11 h-11 rounded-xl bg-slate-200 flex items-center justify-center text-lg shrink-0">🔒</div>`;
+
+          const starsStr = isUnlocked
+            ? '⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned)
+            : 'Locked';
+
+          card.innerHTML = `
+            ${thumbHtml}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-extrabold text-indigo-600 uppercase">LVL ${lvlNum}</span>
+                <span class="text-[10px] font-bold text-slate-400">${levelObj.gridSize}×${levelObj.gridSize}</span>
+              </div>
+              <div class="text-xs font-bold text-slate-800 truncate">${levelObj.emoji} ${levelObj.title}</div>
+              <div class="text-[11px] font-semibold text-amber-600 leading-tight mt-0.5">${starsStr}</div>
+            </div>
+          `;
+
+          if (isUnlocked) {
+            card.addEventListener('click', () => {
+              AudioEngine.tap();
+              dom.levelMapModal.classList.add('hidden');
+              loadLevel(lvlNum);
+            });
+          }
+
+          dom.levelMapGrid.appendChild(card);
+        }
+      }
+
+      function openLevelMap() {
+        activeWorldStart = Math.floor((GameState.data.currentLevel - 1) / 20) * 20 + 1;
+        dom.mapStarsSummary.textContent = `${GameState.getTotalStars()}/300`;
+        renderWorldTabs();
+        renderLevelMapGrid();
+        dom.levelMapModal.classList.remove('hidden');
+      }
+
+      /* -------------------- Confetti Celebration Canvas -------------------- */
+      function launchConfetti() {
+        const canvas = dom.confettiCanvas;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const colors = ['#f43f5e', '#facc15', '#22c55e', '#38bdf8', '#a855f7', '#fb923c'];
+        const pieces = Array.from({ length: 90 }, () => ({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * canvas.height * 0.4,
+          w: 7 + Math.random() * 6,
+          h: 10 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 4,
+          vy: 2.5 + Math.random() * 4.5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.18,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        }));
+
+        const startTime = performance.now();
+        function frame(now) {
+          const elapsed = now - startTime;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          pieces.forEach((p) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.06;
+            p.rot += p.vRot;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          });
+
+          if (elapsed < 2600) {
+            requestAnimationFrame(frame);
+          } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+          }
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      /* -------------------- Audio Icons & UI Event Listeners -------------------- */
+      function syncAudioButtons() {
+        dom.bgmToggleBtn.textContent = GameState.data.bgmEnabled ? '🎵' : '🔇';
+        dom.bgmToggleBtn.style.opacity = GameState.data.bgmEnabled ? '1' : '0.6';
+        dom.soundToggleBtn.textContent = GameState.data.soundEnabled ? '🔊' : '🔈';
+        dom.soundToggleBtn.style.opacity = GameState.data.soundEnabled ? '1' : '0.6';
+      }
+
+      function bindEvents() {
+        // Unlock Web Audio on first user interaction
+        const unlockAudioOnce = () => {
+          AudioEngine.unlockOnFirstTouch();
+          document.removeEventListener('pointerdown', unlockAudioOnce);
+          document.removeEventListener('keydown', unlockAudioOnce);
+        };
+        document.addEventListener('pointerdown', unlockAudioOnce);
+        document.addEventListener('keydown', unlockAudioOnce);
+
+        // Top Bar Controls
+        dom.bgmToggleBtn.addEventListener('click', () => {
+          const enabled = AudioEngine.toggleBgm();
+          GameState.data.bgmEnabled = enabled;
+          GameState.persist();
+          syncAudioButtons();
+        });
+
+        dom.soundToggleBtn.addEventListener('click', () => {
+          const enabled = AudioEngine.toggle();
+          GameState.data.soundEnabled = enabled;
+          GameState.persist();
+          syncAudioButtons();
+        });
+
+        dom.pauseBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          GameState.data.isPaused = true;
+          dom.pauseModal.classList.remove('hidden');
+        });
+
+        dom.openMapBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          GameState.data.isPaused = true;
+          openLevelMap();
+        });
+
+        // Rewarded Video Hint Button
+        dom.hintAdBtn.addEventListener('click', () => {
+          if (GameState.data.isPaused || GameState.data.isCompleted) return;
+          AudioEngine.tap();
+          GameState.data.isPaused = true;
+          window.AdBridge.showRewardedAd('hint', () => {
+            triggerMagicHintVisuals();
+          });
+        });
+
+        // Time's Up Modal Buttons (+45s Rewarded Ad or Restart)
+        dom.watchAdExtraTimeBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.timesUpModal.classList.add('hidden');
+          window.AdBridge.showRewardedAd('extra_time', () => {
+            startTimer(GameState.EXTRA_AD_SECONDS);
+          });
+        });
+
+        dom.tryAgainBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.timesUpModal.classList.add('hidden');
+          loadLevel(GameState.data.currentLevel);
+        });
+
+        // Victory Modal Buttons (100% Ad-Free Next Level)
+        dom.winMapBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.winModal.classList.add('hidden');
+          openLevelMap();
+        });
+
+        dom.nextLevelBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.winModal.classList.add('hidden');
+          const nextLvl = GameState.data.currentLevel < 100 ? GameState.data.currentLevel + 1 : 1;
+          loadLevel(nextLvl);
+        });
+
+        // Pause Modal Buttons
+        dom.resumeBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.pauseModal.classList.add('hidden');
+          if (!GameState.data.isCompleted && GameState.data.timeLeft > 0) {
+            GameState.data.isPaused = false;
+          }
+        });
+
+        dom.pauseRestartBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.pauseModal.classList.add('hidden');
+          loadLevel(GameState.data.currentLevel);
+        });
+
+        dom.pauseMapBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.pauseModal.classList.add('hidden');
+          openLevelMap();
+        });
+
+        // Level Map Close & Safe Two-Tap Progress Reset
+        dom.closeMapBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          dom.levelMapModal.classList.add('hidden');
+          if (!GameState.data.isCompleted && GameState.data.timeLeft > 0) {
+            GameState.data.isPaused = false;
+          }
+        });
+
+        let resetConfirmPending = false;
+        let resetConfirmTimer = null;
+        dom.resetProgressBtn.addEventListener('click', () => {
+          AudioEngine.tap();
+          if (!resetConfirmPending) {
+            resetConfirmPending = true;
+            dom.resetProgressBtn.textContent = 'Tap again to confirm!';
+            clearTimeout(resetConfirmTimer);
+            resetConfirmTimer = setTimeout(() => {
+              resetConfirmPending = false;
+              dom.resetProgressBtn.textContent = 'Reset Progress';
+            }, 3000);
+            return;
+          }
+
+          clearTimeout(resetConfirmTimer);
+          resetConfirmPending = false;
+          dom.resetProgressBtn.textContent = 'Reset Progress';
+          GameState.resetAll();
+          dom.totalStarsLabel.textContent = '0/300';
+          dom.mapStarsSummary.textContent = '0/300';
+          dom.levelMapModal.classList.add('hidden');
+          loadLevel(1);
+        });
+      }
+
+      function init() {
+        syncAudioButtons();
+        attachBoardInteractions();
+        bindEvents();
+        window.AdBridge.initBanner();
+        const startLevel = Math.min(Math.max(1, GameState.data.unlockedLevel), 100);
+        loadLevel(startLevel);
+      }
+
+      return {
+        init,
+        loadLevel
+      };
+    })();
+
+    window.addEventListener('DOMContentLoaded', () => {
+      PuzzleEngine.init();
+    });
+  </script>
+</body>
+</html>
